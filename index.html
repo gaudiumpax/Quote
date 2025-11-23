@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Quotes</title>
+<style>
+  :root{
+    --paper:#fffaf2;
+    --accent:#ffb36b;
+    --muted:#cfa175;
+    --edge:#e2c6a4;
+    --tag-bg:#ffdcb2;
+  }
+  /* Bullet-journal dotted background (A3-2 slightly darker dots) */
+  html,body{
+    height:100%;
+    margin:0;
+    font-family: "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background:
+      radial-gradient(circle, rgba(0,0,0,0.12) 1px, transparent 1px),
+      radial-gradient(circle, rgba(0,0,0,0.12) 1px, transparent 1px);
+    background-position: 0 0, 14px 14px;
+    background-size: 14px 14px;
+    background-color: #fff7ee;
+    color:#2c2c2c;
+  }
+
+  /* Layout */
+  .wrap { display:flex; min-height:100vh; gap:0; }
+  #sidebar{
+    width:250px;
+    background:#fff4e8;
+    border-right:3px dashed var(--edge);
+    padding:16px;
+    box-sizing:border-box;
+  }
+  #main { flex:1; padding:20px; box-sizing:border-box; }
+
+  h1{ margin:0 0 10px 0; text-align:center; font-size:1.6rem; }
+  h3{ margin:14px 0 8px 0; }
+
+  /* Inputs / controls */
+  .input, textarea{
+    width:100%;
+    box-sizing:border-box;
+    padding:10px;
+    margin:6px 0;
+    border-radius:10px;
+    border:2px solid #edd4b6;
+    background:#fff8f0;
+    font-size:15px;
+    resize:vertical;
+  }
+  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .btn {
+    background:var(--accent);
+    color:#fff;
+    border:none;
+    padding:9px 12px;
+    border-radius:10px;
+    cursor:pointer;
+    font-weight:600;
+  }
+  .btn.small { padding:6px 8px; font-size:14px; }
+  .btn.ghost { background:transparent; color:var(--muted); border:1px dashed var(--edge); }
+
+  /* Quote cards */
+  .quotes { margin-top:14px; }
+  .card{
+    background:var(--paper);
+    border-left:6px solid var(--accent);
+    border-radius:12px;
+    padding:12px 14px;
+    margin:12px 0;
+    box-shadow: 0 3px 6px rgba(0,0,0,0.04);
+    position:relative;
+  }
+  .card p { margin:0 0 8px 0; font-size:15px; line-height:1.4; }
+  .meta { color:#5a5a5a; font-size:13px; }
+
+  .tag {
+    display:inline-block;
+    padding:4px 8px;
+    margin:4px 4px 0 0;
+    border-radius:8px;
+    background:var(--tag-bg);
+    border:1px solid #e6ae81;
+    font-size:12px;
+    cursor:pointer;
+  }
+
+  /* top-right icons: edit and delete */
+  .icons { position:absolute; right:10px; top:8px; display:flex; gap:8px; }
+  .icon-btn {
+    background:transparent;
+    border:none;
+    cursor:pointer;
+    font-size:16px;
+    line-height:1;
+    padding:4px;
+    border-radius:6px;
+  }
+  .icon-btn:hover { background:rgba(0,0,0,0.04); }
+
+  .delete { color:#b00; }
+  .edit { color:#2b5c9a; }
+
+  /* Sidebar tag list */
+  #tagList { margin-top:8px; }
+  .tag-item {
+    display:flex;
+    align-items:center;
+    gap:8px;
+    padding:8px;
+    border-radius:8px;
+    background:#fff1e0;
+    border:1px solid #f3d8b8;
+    margin-bottom:8px;
+  }
+  .tag-item input[type=checkbox] { width:16px; height:16px; }
+  .tag-name { flex:1; font-size:14px; cursor:pointer; }
+  .tag-trash { color:#a00; font-weight:700; cursor:pointer; padding-left:8px; }
+
+  /* Popup styles */
+  .overlay{
+    position:fixed; inset:0; background:rgba(0,0,0,0.5);
+    display:none; align-items:center; justify-content:center; z-index:50;
+  }
+  .modal{
+    width:clamp(300px, 90%, 520px);
+    background:#fffef8;
+    padding:18px;
+    border-radius:12px;
+    border:3px dashed var(--accent);
+    box-sizing:border-box;
+  }
+  .modal h4{ margin:0 0 10px 0; }
+  .modal .modal-actions { display:flex; gap:8px; justify-content:flex-end; margin-top:12px; }
+
+  /* small helpers */
+  .muted { color:#666; font-size:13px; }
+  hr { border:0; border-top:2px dashed var(--edge); margin:12px 0; }
+
+  /* responsive */
+  @media (max-width:780px){
+    .wrap { flex-direction:column; }
+    #sidebar{ width:100%; border-right:none; border-bottom:3px dashed var(--edge); }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <!-- Sidebar -->
+  <aside id="sidebar">
+    <h3>Tags</h3>
+    <div id="tagList"></div>
+    <hr>
+    <div>
+      <div class="muted">Tip: check tags to filter. Click tag names to toggle.</div>
+    </div>
+  </aside>
+
+  <!-- Main -->
+  <main id="main">
+    <h1>Quotes</h1>
+
+    <section>
+      <h3>Add a Quote</h3>
+      <textarea id="quoteInput" class="input" rows="3" placeholder="Write the quote..."></textarea>
+      <input id="ownerInput" class="input" placeholder="Author (optional)" />
+      <input id="tagsInput" class="input" placeholder="Tags (comma separated)" />
+      <div class="row">
+        <button class="btn" onclick="addQuote()">➕ Add Quote</button>
+        <button class="btn ghost small" onclick="clearInputs()">Clear</button>
+      </div>
+    </section>
+
+    <hr />
+
+    <section class="row" style="align-items:center;">
+      <input id="searchInput" class="input" placeholder="Search quote text or owner" oninput="renderQuotes()" style="flex:1;" />
+      <button class="btn small" onclick="showRandom()">🎲 Random</button>
+      <button class="btn small" onclick="exportData()">⬇ Export</button>
+      <input id="importFile" type="file" accept=".json" style="display:none" onchange="importData(event)">
+      <button class="btn small" onclick="document.getElementById('importFile').click()">⬆ Import</button>
+    </section>
+
+    <section class="quotes" id="quotesList" aria-live="polite"></section>
+  </main>
+</div>
+
+<!-- Random / Message Popup -->
+<div id="popup" class="overlay" onclick="if(event.target===this) closePopup()">
+  <div class="modal" role="dialog" aria-modal="true">
+    <h4>Random Quote</h4>
+    <div id="popupText" style="white-space:pre-wrap; font-size:15px;"></div>
+    <div class="modal-actions">
+      <button class="btn small" onclick="closePopup()">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- Edit Modal -->
+<div id="editModal" class="overlay" onclick="if(event.target===this) closeEdit()">
+  <div class="modal" role="dialog" aria-modal="true">
+    <h4>Edit Quote</h4>
+    <textarea id="editQuoteText" class="input" rows="3"></textarea>
+    <input id="editOwner" class="input" />
+    <input id="editTags" class="input" placeholder="Tags (comma separated)" />
+    <div class="modal-actions">
+      <button class="btn small" onclick="applyEdit()">Save</button>
+      <button class="btn small ghost" onclick="closeEdit()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  // --- Data & Storage ---
+  const STORAGE_KEY = "bj_quotes_v1";
+  let quotes = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+  // each quote: { text: string, owner: string, tags: [str] }
+
+  // tag filters set
+  const tagFilters = new Set();
+
+  // helper to save
+  function save(){
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(quotes));
+  }
+
+  // --- Utility ---
+  function normalizeTagsInput(str){
+    return (str||"").split(",").map(t => t.trim()).filter(Boolean);
+  }
+
+  function uniqueSortedTags(){
+    const s = new Set(quotes.flatMap(q=>q.tags||[]));
+    return [...s].sort((a,b)=>a.localeCompare(b));
+  }
+
+  // --- Tag sidebar ---
+  function updateTagList(){
+    const tagList = document.getElementById("tagList");
+    tagList.innerHTML = "";
+    const tags = uniqueSortedTags();
+    if(tags.length === 0){
+      tagList.innerHTML = "<div class='muted'>No tags yet — add tags when creating quotes.</div>";
+      return;
+    }
+    tags.forEach(tag=>{
+      const div = document.createElement("div");
+      div.className = "tag-item";
+      div.innerHTML = `
+        <input type="checkbox" ${tagFilters.has(tag) ? "checked" : ""} onchange="toggleTagFilter('${escapeForAttr(tag)}', this.checked)">
+        <div class="tag-name" onclick="toggleTagFilter('${escapeForAttr(tag)}', !this.previousElementSibling.checked)">${tag}</div>
+        <div class="tag-trash" title="Delete tag from all quotes" onclick="event.stopPropagation(); deleteTag('${escapeForAttr(tag)}')">🗑</div>
+      `;
+      tagList.appendChild(div);
+    });
+  }
+
+  function escapeForAttr(s){
+    return s.replace(/'/g,"\\'").replace(/"/g,'\\"');
+  }
+
+  function toggleTagFilter(tag, checked){
+    // tag param may contain escaped quotes; but we call with literal values
+    if(checked) tagFilters.add(tag);
+    else tagFilters.delete(tag);
+    renderQuotes();
+  }
+
+  function deleteTag(tag){
+    if(!confirm(`Delete tag "${tag}" from ALL quotes?`)) return;
+    quotes.forEach(q => { q.tags = (q.tags||[]).filter(t=>t !== tag); });
+    tagFilters.delete(tag);
+    save();
+    renderQuotes();
+  }
+
+  // --- Add / Clear ---
+  function addQuote(){
+    const text = document.getElementById("quoteInput").value.trim();
+    if(!text){ alert("Please enter the quote text."); return; }
+    const owner = document.getElementById("ownerInput").value.trim();
+    const tags = normalizeTagsInput(document.getElementById("tagsInput").value);
+    quotes.push({ text, owner, tags });
+    save();
+    clearInputs();
+    renderQuotes();
+  }
+  function clearInputs(){
+    document.getElementById("quoteInput").value = "";
+    document.getElementById("ownerInput").value = "";
+    document.getElementById("tagsInput").value = "";
+  }
+
+  // --- Render quotes (use indices from original array so delete/edit are correct) ---
+  function renderQuotes(){
+    updateTagList();
+    const list = document.getElementById("quotesList");
+    list.innerHTML = "";
+    const search = (document.getElementById("searchInput").value || "").toLowerCase();
+
+    // produce pairs [quote, index]
+    const pairs = quotes.map((q,i)=>[q,i]).filter(([q,i])=>{
+      // tag filter: if tagFilters non-empty, require some tag matches
+      if(tagFilters.size > 0){
+        const has = (q.tags||[]).some(t => tagFilters.has(t));
+        if(!has) return false;
+      }
+      // search in text or owner
+      if(search){
+        const inText = (q.text||"").toLowerCase().includes(search);
+        const inOwner = (q.owner||"").toLowerCase().includes(search);
+        // allow search to also match tags
+        const inTags = (q.tags||[]).join(" ").toLowerCase().includes(search);
+        return inText || inOwner || inTags;
+      }
+      return true;
+    });
+
+    if(pairs.length === 0){
+      list.innerHTML = "<div class='muted'>No quotes found.</div>";
+      return;
+    }
+
+    pairs.forEach(([q,i])=>{
+      const card = document.createElement("div");
+      card.className = "card";
+      // escape text for HTML
+      const esc = s => (s||"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
+      const tagsHtml = (q.tags||[]).map(t=>`<span class="tag" onclick="event.stopPropagation(); filterByTag('${escapeForAttr(t)}')">${esc(t)}</span>`).join("");
+      card.innerHTML = `
+        <div class="icons">
+          <button class="icon-btn edit" title="Edit" onclick="openEdit(${i})">✏️</button>
+          <button class="icon-btn delete" title="Delete" onclick="deleteQuote(${i})">×</button>
+        </div>
+        <p>${esc(q.text)}</p>
+        <div class="meta">— <strong>${esc(q.owner||"Unknown")}</strong></div>
+        <div style="margin-top:8px">${tagsHtml}</div>
+      `;
+      list.appendChild(card);
+    });
+  }
+
+  // filter by clicking a card tag
+  function filterByTag(tag){
+    // check the tag's checkbox and add to tagFilters
+    tagFilters.add(tag);
+    // also reflect checkbox in sidebar by re-render
+    renderQuotes();
+  }
+
+  // --- Delete quote ---
+  function deleteQuote(index){
+    if(!confirm("Delete this quote?")) return;
+    // ensure index still valid
+    if(index<0 || index>=quotes.length) return;
+    quotes.splice(index,1);
+    save();
+    renderQuotes();
+  }
+
+  // --- Random popup ---
+  function showRandom(){
+    if(quotes.length === 0){ alert("No quotes yet."); return; }
+    const r = quotes[Math.floor(Math.random()*quotes.length)];
+    const t = `"${r.text}"\n\n— ${r.owner || "Unknown"}`;
+    document.getElementById("popupText").textContent = t;
+    document.getElementById("popup").style.display = "flex";
+  }
+  function closePopup(){ document.getElementById("popup").style.display = "none"; }
+
+  // --- Export / Import ---
+  function exportData(){
+    const data = JSON.stringify(quotes, null, 2);
+    const blob = new Blob([data], {type:"application/json"});
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    const now = new Date().toISOString().slice(0,19).replaceAll("T","_");
+    a.download = `quotes_backup_${now}.json`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  }
+
+  function importData(event){
+    const file = event.target.files[0];
+    if(!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try{
+        const parsed = JSON.parse(reader.result);
+        if(!Array.isArray(parsed)) throw new Error("Invalid format");
+        // basic validation: each item should have text
+        for(const item of parsed){
+          if(!item.text) throw new Error("Missing 'text' in some items");
+          item.owner = item.owner || "";
+          item.tags = Array.isArray(item.tags) ? item.tags.map(t=>String(t)) : [];
+        }
+        if(!confirm("Import will replace current quotes. Continue?")) return;
+        quotes = parsed;
+        save();
+        renderQuotes();
+        alert("Import successful.");
+      }catch(err){
+        alert("Import failed: " + (err.message || err));
+      }
+    };
+    reader.readAsText(file);
+    // clear input so same file can be re-used
+    event.target.value = "";
+  }
+
+  // --- Edit modal (E1: edit icon next to delete) ---
+  let editingIndex = null;
+  function openEdit(index){
+    const q = quotes[index];
+    if(!q) return;
+    editingIndex = index;
+    document.getElementById("editQuoteText").value = q.text;
+    document.getElementById("editOwner").value = q.owner || "";
+    document.getElementById("editTags").value = (q.tags||[]).join(", ");
+    document.getElementById("editModal").style.display = "flex";
+  }
+  function closeEdit(){
+    editingIndex = null;
+    document.getElementById("editModal").style.display = "none";
+  }
+  function applyEdit(){
+    if(editingIndex === null) return;
+    const txt = document.getElementById("editQuoteText").value.trim();
+    if(!txt){ alert("Quote text must not be empty."); return; }
+    const owner = document.getElementById("editOwner").value.trim();
+    const tags = normalizeTagsInput(document.getElementById("editTags").value);
+    quotes[editingIndex] = { text: txt, owner, tags };
+    save();
+    closeEdit();
+    renderQuotes();
+  }
+
+  // --- Init ---
+  renderQuotes();
+
+  // expose some helpers for inline onclicks (they are referenced by name in HTML created)
+  window.toggleTagFilter = toggleTagFilter;
+  window.filterByTag = filterByTag;
+  window.openEdit = openEdit;
+  window.deleteQuote = deleteQuote;
+  window.showRandom = showRandom;
+  window.closePopup = closePopup;
+  window.exportData = exportData;
+  window.importData = importData;
+  window.clearInputs = clearInputs;
+  window.applyEdit = applyEdit;
+  window.closeEdit = closeEdit;
+  window.renderQuotes = renderQuotes;
+</script>
+</body>
+</html>
